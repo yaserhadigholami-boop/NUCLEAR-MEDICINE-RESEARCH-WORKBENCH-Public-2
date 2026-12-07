@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+body{margin:0;font:12px system-ui,sans-serif;color:#dbe9f8;background:transparent}#status{padding:7px 9px;border:1px solid #506781;border-radius:7px;background:#16283d;line-height:1.4;overflow-wrap:anywhere}.ok{color:#86e8d6}.warn{color:#ffd293}
+</style></head><body><div id="status" role="status" aria-live="polite">Checking browser recovery…</div><script>
+(()=>{
+ const KEY='nucmed-workbench-refresh-v1'; const DISABLED='disabled'; const el=document.getElementById('status'); let lastMode=null;
+ function send(type, fields={}) {window.parent.postMessage({isStreamlitMessage:true,type,...fields},'*');}
+ function result(value) {send('streamlit:setComponentValue',{value,dataType:'json'});}
+ function status(text, cls='') {el.textContent=text;el.className=cls;send('streamlit:setFrameHeight',{height:Math.max(46,document.body.scrollHeight+4)});}
+ window.addEventListener('message',event=>{
+   if(event.source!==window.parent || event.data?.type!=='streamlit:render') return;
+   const args=event.data.args||{}; const mode=args.mode;
+   try {
+     if(mode==='load') {
+       if(lastMode===mode)return;
+       const raw=sessionStorage.getItem(KEY);
+       status('Checking for a recoverable study…');
+       result({kind:'loaded',snapshot:raw===DISABLED?null:raw,disabled:raw===DISABLED});
+     } else if(mode==='disabled') {
+       sessionStorage.setItem(KEY,DISABLED);
+       status('Refresh recovery disabled; browser draft cleared.','warn');
+     } else if(mode==='save') {
+       if(typeof args.snapshot!=='string') throw new Error('No valid snapshot received');
+       sessionStorage.setItem(KEY,args.snapshot);
+       if(sessionStorage.getItem(KEY)!==args.snapshot)throw new Error('Storage verification failed');
+       status('✓ Refresh draft saved in this tab · '+new Date().toLocaleTimeString(),'ok');
+     } else if(mode==='hold') {
+       status('Recovery paused. Previous browser draft retained. Save a manual backup.','warn');
+     }
+     lastMode=mode;
+   } catch(e) {
+     status('Browser recovery unavailable: '+e.message+'. Download a manual session backup.','warn');
+     if(mode==='load' && lastMode!==mode) result({kind:'unavailable'});
+     lastMode=mode;
+   }
+ });
+ send('streamlit:componentReady',{apiVersion:1});send('streamlit:setFrameHeight',{height:55});
+})();
+</script></body></html>
